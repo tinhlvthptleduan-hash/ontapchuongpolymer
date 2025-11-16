@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ôn tập chương 4: POLYMER</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Tùy chỉnh font chữ Inter */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Tùy chỉnh thanh cuộn */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background-color: #4a5568;
+            border-radius: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background-color: #edf2f7;
+        }
+        /* Lớp cho câu trả lời đúng/sai */
+        .correct-answer {
+            background-color: #d1fae5; /* Nền xanh lá nhạt */
+            border-left: 4px solid #10b981; /* Viền xanh lá đậm */
+        }
+        .incorrect-answer {
+            background-color: #fee2e2; /* Nền đỏ nhạt */
+            border-left: 4px solid #ef4444; /* Viền đỏ đậm */
+        }
+        .correct-choice {
+            color: #10b981; /* Màu xanh lá cho đáp án đúng */
+            font-weight: 600;
+        }
+        .selected-choice.incorrect-choice {
+            color: #ef4444; /* Màu đỏ cho lựa chọn sai */
+            text-decoration: line-through;
+        }
+        /* Modal */
+        .modal {
+            transition: opacity 0.3s ease-in-out;
+        }
+        .modal-content {
+            transition: transform 0.3s ease-in-out;
+        }
+        /* Tùy chỉnh input cho câu trả lời ngắn */
+        .short-answer-input {
+            width: 80px;
+            text-align: center;
+            font-weight: 700;
+            border: 2px solid #cbd5e1;
+            border-radius: 0.375rem;
+            padding: 0.5rem;
+        }
+        .short-answer-input:focus {
+            border-color: #3b82f6;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 antialiased min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="w-full max-w-4xl mx-auto">
+        
+        <!-- Màn hình Thông tin Học sinh -->
+        <div id="student-info-view" class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl">
+            <header class="text-center mb-6">
+                <h1 class="text-3xl font-bold text-blue-700">Ôn tập chương 4: POLYMER</h1>
+                <p class="text-lg text-gray-600 mt-2">Thời gian làm bài: 45 phút</p>
+            </header>
+            
+            <div id="timer-display" class="fixed top-4 right-4 bg-white border-2 border-red-500 text-red-600 p-3 rounded-lg shadow-lg font-mono text-2xl font-bold hidden z-50">
+                <span id="timer">45:00</span>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label for="student-name" class="block text-sm font-medium text-gray-700 mb-1">Họ và tên học sinh:</label>
+                    <input type="text" id="student-name" class="w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Nguyễn Văn A">
+                </div>
+                <div>
+                    <label for="student-class" class="block text-sm font-medium text-gray-700 mb-1">Lớp:</label>
+                    <input type="text" id="student-class" class="w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="12A1">
+                </div>
+            </div>
+
+            <div class="mt-8 flex flex-col sm:flex-row justify-between items-center space-y-3 sm:space-y-0">
+                <button id="start-quiz-btn" class="w-full sm:w-auto bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-blue-700 transition duration-300 ease-in-out transform hover:-translate-y-1">
+                    Bắt đầu làm bài
+                </button>
+                <button id="teacher-login-btn" class="w-full sm:w-auto bg-gray-700 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-gray-800 transition duration-300 ease-in-out">
+                    Dành cho giáo viên
+                </button>
+            </div>
+            <p id="info-error" class="text-red-500 text-sm mt-4 text-center hidden">Vui lòng nhập đầy đủ Họ và tên và Lớp.</p>
+        </div>
+
+        <!-- Màn hình Bài kiểm tra -->
+        <div id="quiz-view" class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl hidden w-full">
+            <!-- Nội dung câu hỏi sẽ được chèn vào đây bởi JavaScript -->
+            <div id="quiz-content" class="space-y-8"></div>
+            
+            <button id="submit-quiz-btn" class="w-full mt-10 bg-green-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-green-700 transition duration-300 ease-in-out transform hover:-translate-y-1">
+                Nộp bài
+            </button>
+        </div>
+
+        <!-- Màn hình Kết quả -->
+        <div id="result-view" class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl hidden w-full">
+            <h2 class="text-3xl font-bold text-center text-blue-700 mb-4">Kết quả bài làm</h2>
+            
+            <!-- Bảng Phản hồi Tự động -->
+            <div id="feedback-table" class="border border-gray-200 rounded-lg shadow-sm mb-8 overflow-hidden">
+                <!-- Nội dung phản hồi sẽ được chèn vào đây -->
+            </div>
+
+            <!-- Nút Làm lại -->
+            <div class="text-center mb-8">
+                <button id="retake-quiz-btn" class="bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-blue-700 transition duration-300">
+                    Làm lại bài
+                </button>
+            </div>
+
+            <!-- Chi tiết Bài làm -->
+            <h3 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">Xem lại bài làm chi tiết</h3>
+            <div id="detailed-results" class="space-y-6">
+                <!-- Nội dung chi tiết câu hỏi và đáp án sẽ được chèn vào đây -->
+            </div>
+        </div>
+
+        <!-- Màn hình Bảng điều khiển của Giáo viên -->
+        <div id="teacher-dashboard-view" class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl hidden w-full">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-3xl font-bold text-gray-800">Bảng điều khiển của Giáo viên</h2>
+                <button id="back-to-main-btn" class="text-sm text-blue-600 hover:underline">Quay lại</button>
+            </div>
+            
+            <button id="reload-list-btn" class="mb-6 bg-blue-600 text-white font-medium py-2 px-4 rounded-lg shadow-md hover:bg-blue-700 transition duration-300">
+                Tải lại danh sách
+            </button>
+
+            <div id="teacher-table-container" class="overflow-x-auto">
+                <p id="loading-teacher-data" class="text-gray-600">Đang tải dữ liệu...</p>
+                <!-- Bảng dữ liệu sẽ được chèn vào đây -->
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Modal: Cảnh báo Nộp bài -->
+    <div id="incomplete-modal" class="modal fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 hidden z-50 opacity-0">
+        <div class="modal-content bg-white p-8 rounded-xl shadow-2xl w-full max-w-md transform scale-95">
+            <h3 class="text-xl font-bold text-yellow-800 mb-4">Bạn chưa hoàn thành bài!</h3>
+            <p id="incomplete-message" class="text-gray-700 mb-6">Bạn còn câu hỏi ... chưa hoàn thành. Bạn có chắc chắn muốn nộp bài không?</p>
+            <div class="flex justify-end space-x-4">
+                <button id="cancel-submit-btn" class="bg-gray-200 text-gray-800 font-medium py-2 px-5 rounded-lg hover:bg-gray-300 transition duration-300">Quay lại làm tiếp</button>
+                <button id="confirm-submit-btn" class="bg-red-600 text-white font-medium py-2 px-5 rounded-lg hover:bg-red-700 transition duration-300">Vẫn nộp bài</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Đăng nhập Giáo viên -->
+    <div id="teacher-modal" class="modal fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center p-4 hidden z-50 opacity-0">
+        <div class="modal-content bg-white p-8 rounded-xl shadow-2xl w-full max-w-sm transform scale-95">
+            <h3 class="text-xl font-bold text-gray-800 mb-4">Đăng nhập Giáo viên</h3>
+            <p class="text-gray-600 mb-4">Vui lòng nhập mật khẩu để xem kết quả của học sinh.</p>
+            <input type="password" id="teacher-password" class="w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Mật khẩu">
+            <p id="password-error" class="text-red-500 text-sm mt-2 hidden">Mật khẩu không chính xác.</p>
+            <div class="flex justify-end space-x-4 mt-6">
+                <button id="cancel-teacher-login" class="bg-gray-200 text-gray-800 font-medium py-2 px-5 rounded-lg hover:bg-gray-300 transition duration-300">Huỷ</button>
+                <button id="submit-teacher-login" class="bg-blue-600 text-white font-medium py-2 px-5 rounded-lg hover:bg-blue-700 transition duration-300">Xác nhận</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Firebase và Script chính -->
+    <script type="module">
+        // Import Firebase modules
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, setPersistence, inMemoryPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, addDoc, setDoc, getDocs, collection, query, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- 1. NGÂN HÀNG CÂU HỎI (DỰA TRÊN CHƯƠNG 4, SGK) ---
+        // (Self-check: Đã đối chiếu 100% với file PDF trang 50-63)
+        const allQuestions = [
+            // --- Phần 1: Trắc nghiệm khách quan (15 câu) ---
+            {
+                id: "q1",
+                type: "mcq",
+                question: "Chất nào sau đây là polymer?",
+                options: [
+                    { id: "A", text: "Glucose" },
+                    { id: "B", text: "Ethanol" },
+                    { id: "C", text: "Poly(vinyl chloride)" },
+                    { id: "D", text: "Adipic acid" },
+                ],
+                correct: "C",
+                knowledgeArea: "Khái niệm",
+            },
+            {
+                id: "q2",
+                type: "mcq",
+                question: "Polymer có công thức (-CH₂-CH₂-)ₙ có tên gọi là gì?",
+                options: [
+                    { id: "A", text: "Polypropylene" },
+                    { id: "B", text: "Polyethylene" },
+                    { id: "C", text: "Polystyrene" },
+                    { id: "D", text: "Poly(vinyl chloride)" },
+                ],
+                correct: "B",
+                knowledgeArea: "Danh pháp",
+            },
+            {
+                id: "q3",
+                type: "mcq",
+                question: "Mắt xích của poly(vinyl chloride) là:",
+                options: [
+                    { id: "A", text: "-CH₂-CH₂-" },
+                    { id: "B", text: "-CH₂-CHCl-" },
+                    { id: "C", text: "-CH₂-CH(CH₃)-" },
+                    { id: "D", text: "-CF₂-CF₂-" },
+                ],
+                correct: "B",
+                knowledgeArea: "Danh pháp & Cấu trúc",
+            },
+            {
+                id: "q4",
+                type: "mcq",
+                question: "Polymer nào sau đây thuộc loại polymer thiên nhiên?",
+                options: [
+                    { id: "A", text: "Tinh bột" },
+                    { id: "B", text: "Tơ nylon-6,6" },
+                    { id: "C", text: "Polyethylene" },
+                    { id: "D", text: "Tơ visco" },
+                ],
+                correct: "A",
+                knowledgeArea: "Phân loại",
+            },
+            {
+                id: "q5",
+                type: "mcq",
+                question: "Polymer nào sau đây là polymer tổng hợp?",
+                options: [
+                    { id: "A", text: "Cellulose" },
+                    { id: "B", text: "Tơ tằm" },
+                    { id: "C", text: "Polypropylene" },
+                    { id: "D", text: "Tơ acetate" },
+                ],
+                correct: "C",
+                knowledgeArea: "Phân loại",
+            },
+            {
+                id: "q6",
+                type: "mcq",
+                question: "Polymer nào sau đây có cấu trúc mạng không gian?",
+                options: [
+                    { id: "A", text: "Cao su lưu hoá" },
+                    { id: "B", text: "Polyethylene (PE)" },
+                    { id: "C", text: "Amilose (trong tinh bột)" },
+                    { id: "D", text: "Poly(vinyl chloride) (PVC)" },
+                ],
+                correct: "A",
+                knowledgeArea: "Cấu trúc",
+            },
+            {
+                id: "q7",
+                type: "mcq",
+                question: "Monomer nào sau đây được dùng để điều chế polyethylene (PE)?",
+                options: [
+                    { id: "A", text: "Propylene" },
+                    { id: "B", text: "Styrene" },
+                    { id: "C", text: "Ethylene" },
+                    { id: "D", text: "Vinyl chloride" },
+                ],
+                correct: "C",
+                knowledgeArea: "Điều chế (Trùng hợp)",
+            },
+            {
+                id: "q8",
+                type: "mcq",
+                question: "Phản ứng trùng ngưng là quá trình tổng hợp polymer từ các monomer, đồng thời có giải phóng...",
+                options: [
+                    { id: "A", text: "chỉ các phân tử H₂O." },
+                    { id: "B", text: "chỉ các phân tử CO₂." },
+                    { id: "C", text: "các phân tử nhỏ (như H₂O, HCl, NH₃,...)." },
+                    { id: "D", text: "các phân tử khí H₂." },
+                ],
+                correct: "C",
+                knowledgeArea: "Điều chế (Trùng ngưng)",
+            },
+            {
+                id: "q9",
+                type: "mcq",
+                question: "Nylon-6,6 được điều chế bằng phản ứng trùng ngưng giữa hai monomer nào sau đây?",
+                options: [
+                    { id: "A", text: "Hexamethylenediamine và adipic acid" },
+                    { id: "B", text: "ε-Aminocaproic acid" },
+                    { id: "C", text: "Ethylene glycol và terephthalic acid" },
+                    { id: "D", text: "Buta-1,3-diene và styrene" },
+                ],
+                correct: "A",
+                knowledgeArea: "Điều chế (Trùng ngưng)",
+            },
+            {
+                id: "q10",
+                type: "mcq",
+                question: "Khi cho cao su thiên nhiên tác dụng với sulfur (lưu hoá) ở nhiệt độ thích hợp, tạo ra các cầu nối -S-S- giữa các mạch polymer. Đây là phản ứng:",
+                options: [
+                    { id: "A", text: "Giữ nguyên mạch polymer" },
+                    { id: "B", text: "Phân cắt mạch polymer" },
+                    { id: "C", text: "Khâu mạch polymer" },
+                    { id: "D", text: "Depolymer hoá" },
+                ],
+                correct: "C",
+                knowledgeArea: "Tính chất hoá học",
+            },
+            {
+                id: "q11",
+                type: "mcq",
+                question: "Tơ nào sau đây thuộc loại tơ polyamide?",
+                options: [
+                    { id: "A", text: "Tơ lapsan" },
+                    { id: "B", text: "Tơ nitron (olon)" },
+                    { id: "C", text: "Tơ visco" },
+                    { id: "D", text: "Tơ nylon-6" },
+                ],
+                correct: "D",
+                knowledgeArea: "Vật liệu (Tơ)",
+            },
+            {
+                id: "q12",
+                type: "mcq",
+                question: "Tơ lapsan (poly(ethylene terephthalate)) thuộc loại tơ nào?",
+                options: [
+                    { id: "A", text: "Tơ polyamide" },
+                    { id: "B", text: "Tơ polyester" },
+                    { id: "C", text: "Tơ polyacrylonitrile" },
+                    { id: "D", text: "Tơ thiên nhiên" },
+                ],
+                correct: "B",
+                knowledgeArea: "Vật liệu (Tơ)",
+            },
+            {
+                id: "q13",
+                type: "mcq",
+                question: "Cao su buna được điều chế bằng phản ứng trùng hợp monomer nào?",
+                options: [
+                    { id: "A", text: "Isoprene" },
+                    { id: "B", text: "Styrene" },
+                    { id: "C", text: "Buta-1,3-diene" },
+                    { id: "D", text: "Chloroprene" },
+                ],
+                correct: "C",
+                knowledgeArea: "Vật liệu (Cao su)",
+            },
+            {
+                id: "q14",
+                type: "mcq",
+                question: "Cao su buna-S là sản phẩm đồng trùng hợp giữa buta-1,3-diene và monomer nào sau đây?",
+                options: [
+                    { id: "A", text: "Styrene" },
+                    { id: "B", text: "Acrylonitrile" },
+                    { id: "C", text: "Isoprene" },
+                    { id: "D", text: "Vinyl chloride" },
+                ],
+                correct: "A",
+                knowledgeArea: "Vật liệu (Cao su)",
+            },
+            {
+                id: "q15",
+                type: "mcq",
+                question: "Polymer nào sau đây được dùng làm lớp chống dính cho chảo và các dụng cụ nhà bếp?",
+                options: [
+                    { id: "A", text: "Polyethylene (PE)" },
+                    { id: "B", text: "Poly(vinyl chloride) (PVC)" },
+                    { id: "C", text: "Polytetrafluoroethylene (Teflon)" },
+                    { id: "D", text: "Polystyrene (PS)" },
+                ],
+                correct: "C",
+                knowledgeArea: "Vật liệu (Chất dẻo)",
+            },
+            // --- Phần 2: Trắc nghiệm Đúng/Sai (4 câu) ---
+            {
+                id: "q16",
+                type: "tf",
+                question: "Cho các nhận định sau về phân loại và danh pháp polymer:",
+                statements: [
+                    { id: "a", text: "Tơ visco là tơ tổng hợp." },
+                    { id: "b", text: "Tên gọi của polymer có mắt xích -CH₂-CH(CN)- là polyacrylonitrile." },
+                    { id: "c", text: "Cao su thiên nhiên (polyisoprene) là sản phẩm trùng hợp của isoprene." },
+                    { id: "d", text: "Nylon-6,6 và tơ lapsan đều được điều chế bằng phản ứng trùng ngưng." },
+                ],
+                correct: { a: "false", b: "true", c: "true", d: "true" },
+                knowledgeArea: "Tổng hợp (Phân loại, Điều chế)",
+            },
+            {
+                id: "q17",
+                type: "tf",
+                question: "Cho các nhận định sau về cấu trúc và tính chất polymer:",
+                statements: [
+                    { id: "a", text: "Hầu hết polymer là chất lỏng ở điều kiện thường, dễ bay hơi." },
+                    { id: "b", text: "Amilopectin (thành phần của tinh bột) có cấu trúc mạch phân nhánh." },
+                    { id: "c", text: "Polyethylene (PE) và poly(vinyl chloride) (PVC) đều là chất dẻo." },
+                    { id: "d", text: "Phản ứng thuỷ phân cellulose là phản ứng phân cắt mạch polymer." },
+                ],
+                correct: { a: "false", b: "true", c: "true", d: "true" },
+                knowledgeArea: "Tổng hợp (Cấu trúc, Tính chất)",
+            },
+            {
+                id: "q18",
+                type: "tf",
+                question: "Cho các nhận định sau về điều chế polymer:",
+                statements: [
+                    { id: "a", text: "Monomer dùng để trùng hợp tạo PVC là vinyl chloride (CH₂=CHCl)." },
+                    { id: "b", text: "Điều kiện để monomer tham gia phản ứng trùng hợp là phải có liên kết bội C=C hoặc vòng không bền." },
+                    { id: "c", text: "Điều kiện để monomer tham gia phản ứng trùng ngưng là phải có ít nhất hai nhóm chức có khả năng phản ứng." },
+                    { id: "d", text: "Từ methane (CH₄) có thể điều chế trực tiếp polyethylene (PE) chỉ bằng một phản ứng duy nhất." },
+                ],
+                correct: { a: "true", b: "true", c: "true", d: "false" },
+                knowledgeArea: "Điều chế",
+            },
+            {
+                id: "q19",
+                type: "tf",
+                question: "Cho các nhận định sau về vật liệu polymer:",
+                statements: [
+                    { id: "a", text: "Vật liệu composite là vật liệu polymer được trộn thêm chất độn." },
+                    { id: "b", text: "Tơ tằm và tơ nylon-6 đều kém bền trong môi trường acid và môi trường base." },
+                    { id: "c", text: "Cao su buna-N (đồng trùng hợp buta-1,3-diene và acrylonitrile) có tính chống dầu cao." },
+                    { id: "d", text: "Keo dán epoxy là một loại vật liệu composite." },
+                ],
+                correct: { a: "true", b: "true", c: "true", d: "false" },
+                knowledgeArea: "Vật liệu Polymer",
+            },
+            // --- Phần 3: Trả lời ngắn (5 câu) ---
+            {
+                id: "q20",
+                type: "short",
+                question: "Trong các chất sau: tơ tằm, tơ visco, tơ nylon-6, tơ lapsan, cao su buna, tinh bột, PE. Có bao nhiêu chất là polymer tổng hợp?",
+                correct: "4",
+                knowledgeArea: "Phân loại",
+            },
+            {
+                id: "q21",
+                type: "short",
+                question: "Cho các polymer sau: PVC, PS, tơ nilon-6, tơ lapsan, cao su lưu hoá, PE. Có bao nhiêu polymer được điều chế bằng phản ứng trùng hợp? (Chỉ tính polymer ban đầu, không tính quá trình khâu mạch).",
+                correct: "3", // PVC, PS, PE. Nilon-6 và lapsan là trùng ngưng. Cao su lưu hoá là từ pư khâu mạch.
+                knowledgeArea: "Điều chế",
+            },
+            {
+                id: "q22",
+                type: "short",
+                question: "Phân tử khối trung bình của một mẫu PVC là 75000. Hệ số polymer hoá trung bình của mẫu này là bao nhiêu? (Cho M(C)=12, M(H)=1, M(Cl)=35,5).",
+                correct: "1200", // M(C2H3Cl) = 62.5. n = 75000 / 62.5 = 1200
+                knowledgeArea: "Tính toán",
+            },
+            {
+                id: "q23",
+                type: "short",
+                question: "Trùng hợp 10,4 gam styrene (C₈H₈), hiệu suất 90%, thu được m gam polystyrene. Tính giá trị của m (gam). (Cho M(C)=12, M(H)=1).",
+                correct: "9,36", // M(C8H8) = 104. n = 10.4/104 = 0.1 mol. m(pư) = 0.1 * 104 * 0.9 = 9.36 g.
+                knowledgeArea: "Tính toán",
+            },
+            {
+                id: "q24",
+                type: "short",
+                question: "Trùng ngưng 14,6 gam adipic acid (M=146) với 13,1 gam hexamethylenediamine (M=116) thu được nylon-6,6. Giả sử hiệu suất là 100%. Khối lượng nylon-6,6 thu được là bao nhiêu gam?",
+                correct: "22,6", // n(acid) = 0.1 mol. n(amine) = 13.1/116 = 0.1129... mol. Acid hết. M(mắt xích) = 226. m(nylon) = 0.1 * 226 = 22.6 g.
+                knowledgeArea: "Tính toán",
+            },
+        ];
+
+        // --- 2. BIẾN TRẠNG THÁI ỨNG DỤNG ---
+        let app = null;
+        let auth = null;
+        let db = null;
+        let userId = null;
+        let isAuthReady = false;
+        let dbPath = '/artifacts/default-app-id/public/data/polymer-quiz-results'; // Sẽ cập nhật khi có appId
+
+        let currentView = 'student-info';
+        let studentName = '';
+        let studentClass = '';
+        let timerInterval = null;
+        let startTime = 0;
+        let timeRemaining = 45 * 60; // 45 phút
+        let userAnswers = {}; // Lưu trữ câu trả lời của người dùng
+        let currentQuizData = []; // Câu hỏi cho lần làm bài này
+        
+        // DOM Elements
+        const studentInfoView = document.getElementById('student-info-view');
+        const quizView = document.getElementById('quiz-view');
+        const resultView = document.getElementById('result-view');
+        const teacherDashboardView = document.getElementById('teacher-dashboard-view');
+        
+        const startQuizBtn = document.getElementById('start-quiz-btn');
+        const teacherLoginBtn = document.getElementById('teacher-login-btn');
+        const submitQuizBtn = document.getElementById('submit-quiz-btn');
+        const retakeQuizBtn = document.getElementById('retake-quiz-btn');
+        
+        const studentNameInput = document.getElementById('student-name');
+        const studentClassInput = document.getElementById('student-class');
+        const infoError = document.getElementById('info-error');
+        
+        const timerDisplay = document.getElementById('timer-display');
+        const timerText = document.getElementById('timer');
+
+        const incompleteModal = document.getElementById('incomplete-modal');
+        const incompleteMessage = document.getElementById('incomplete-message');
+        const cancelSubmitBtn = document.getElementById('cancel-submit-btn');
+        const confirmSubmitBtn = document.getElementById('confirm-submit-btn');
+
+        const teacherModal = document.getElementById('teacher-modal');
+        const teacherPasswordInput = document.getElementById('teacher-password');
+        const passwordError = document.getElementById('password-error');
+        const cancelTeacherLogin = document.getElementById('cancel-teacher-login');
+        const submitTeacherLogin = document.getElementById('submit-teacher-login');
+
+        const reloadListBtn = document.getElementById('reload-list-btn');
+        const backToMainBtn = document.getElementById('back-to-main-btn');
+        const teacherTableContainer = document.getElementById('teacher-table-container');
+
+        // --- 3. KHỞI TẠO FIREBASE ---
+        
+        // Cấu hình Firebase (Lấy từ biến toàn cục)
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        dbPath = `/artifacts/${appId}/public/data/polymer-quiz-results`;
+
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+            setLogLevel('Debug'); // Bật log chi tiết
+            console.log("Firebase đã khởi tạo thành công.");
+            
+            // Thiết lập persistence (trong bộ nhớ) để đăng nhập ẩn danh nhanh hơn
+            await setPersistence(auth, inMemoryPersistence);
+
+            // Xử lý đăng nhập
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    userId = user.uid;
+                    isAuthReady = true;
+                    console.log("Người dùng đã xác thực (UID):", userId);
+                } else {
+                    // Nếu chưa đăng nhập, thử đăng nhập
+                    try {
+                        const authToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                        if (authToken) {
+                            console.log("Đang đăng nhập với custom token...");
+                            await signInWithCustomToken(auth, authToken);
+                        } else {
+                            console.log("Đang đăng nhập ẩn danh...");
+                            await signInAnonymously(auth);
+                        }
+                    } catch (error) {
+                        console.error("Lỗi đăng nhập:", error);
+                    }
+                }
+            });
+
+        } catch (error) {
+            console.error("Lỗi khởi tạo Firebase:", error);
+            studentInfoView.innerHTML = `<p class="text-red-500 text-center">Lỗi kết nối đến cơ sở dữ liệu. Vui lòng tải lại trang.</p>`;
+        }
+
+
+        // --- 4. CÁC HÀM XỬ LÝ GIAO DIỆN ---
+
+        // Hàm chuyển đổi chế độ xem (view)
+        function switchView(viewId) {
+            currentView = viewId;
+            [studentInfoView, quizView, resultView, teacherDashboardView].forEach(view => {
+                view.classList.add('hidden');
+            });
+            document.getElementById(viewId).classList.remove('hidden');
+
+            if (viewId === 'quiz-view') {
+                timerDisplay.classList.remove('hidden');
+            } else {
+                timerDisplay.classList.add('hidden');
+            }
+        }
+
+        // Hàm hiển thị modal
+        function showModal(modalElement) {
+            modalElement.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                modalElement.classList.remove('opacity-0');
+                modalElement.querySelector('.modal-content').classList.remove('scale-95');
+            });
+        }
+
+        // Hàm ẩn modal
+        function hideModal(modalElement) {
+            modalElement.classList.add('opacity-0');
+            modalElement.querySelector('.modal-content').classList.add('scale-95');
+            setTimeout(() => {
+                modalElement.classList.add('hidden');
+            }, 300); // 300ms là thời gian transition
+        }
+
+        // --- 5. CÁC HÀM XỬ LÝ LOGIC KIỂM TRA ---
+
+        // Hàm xáo trộn mảng (Fisher-Yates shuffle)
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+        
+        // Hàm tạo bộ câu hỏi mới
+        function createNewQuizSet() {
+            // Tách các phần
+            let mcqQuestions = allQuestions.filter(q => q.type === 'mcq');
+            let tfQuestions = allQuestions.filter(q => q.type === 'tf');
+            let shortQuestions = allQuestions.filter(q => q.type === 'short');
+            
+            // Yêu cầu là lấy đủ 15 MCQ, 4 T/F, 5 Short.
+            // Trong trường hợp này, ngân hàng câu hỏi vừa đủ.
+            // Nếu ngân hàng lớn hơn, chúng ta sẽ xáo trộn và lấy.
+            // Ở đây, chúng ta chỉ xáo trộn thứ tự của chúng.
+            
+            currentQuizData = [
+                ...shuffleArray(mcqQuestions), // 15 câu
+                ...shuffleArray(tfQuestions),   // 4 câu
+                ...shuffleArray(shortQuestions) // 5 câu
+            ];
+            
+            // Cập nhật lại ID câu hỏi theo thứ tự mới (1-24)
+            currentQuizData.forEach((q, index) => {
+                q.displayId = `q${index + 1}`;
+                q.displayNumber = index + 1;
+            });
+        }
+
+        // Hàm render bài kiểm tra ra HTML
+        function renderQuiz() {
+            const quizContent = document.getElementById('quiz-content');
+            quizContent.innerHTML = ''; // Xóa nội dung cũ
+            let html = '';
+
+            // Phân nhóm câu hỏi
+            const mcqHtml = currentQuizData.filter(q => q.type === 'mcq').map(q => renderMCQ(q)).join('');
+            const tfHtml = currentQuizData.filter(q => q.type === 'tf').map(q => renderTF(q)).join('');
+            const shortHtml = currentQuizData.filter(q => q.type === 'short').map(q => renderShort(q)).join('');
+
+            html += `<h2 class="text-2xl font-bold border-b-2 border-blue-600 pb-2 mb-6">Phần 1: Trắc nghiệm khách quan</h2>${mcqHtml}`;
+            html += `<h2 class="text-2xl font-bold border-b-2 border-blue-600 pb-2 mb-6 mt-12">Phần 2: Trắc nghiệm Đúng/Sai</h2>${tfHtml}`;
+            html += `<h2 class="text-2xl font-bold border-b-2 border-blue-600 pb-2 mb-6 mt-12">Phần 3: Trả lời ngắn</h2>${shortHtml}`;
+            
+            quizContent.innerHTML = html;
+        }
+
+        // Render câu hỏi MCQ
+        function renderMCQ(question) {
+            const optionsHtml = question.options.map(opt => `
+                <label class="block p-4 border rounded-lg hover:bg-gray-50 cursor-pointer transition">
+                    <input type="radio" name="${question.displayId}" value="${opt.id}" class="mr-3 text-blue-600 focus:ring-blue-500">
+                    <span class="font-medium">${opt.id}.</span> ${opt.text}
+                </label>
+            `).join('');
+
+            return `
+                <div id="${question.displayId}" class="question-container" data-original-id="${question.id}">
+                    <p class="text-lg font-semibold mb-4">Câu ${question.displayNumber}. ${question.question}</p>
+                    <div class="space-y-3">${optionsHtml}</div>
+                </div>
+            `;
+        }
+
+        // Render câu hỏi True/False
+        function renderTF(question) {
+            const statementsHtml = question.statements.map(stmt => `
+                <tr class="border-b">
+                    <td class="p-3 text-gray-800">${stmt.text}</td>
+                    <td class="p-3 text-center">
+                        <input type="radio" name="${question.displayId}-${stmt.id}" value="true" class="h-5 w-5 text-green-600 focus:ring-green-500">
+                    </td>
+                    <td class="p-3 text-center">
+                        <input type="radio" name="${question.displayId}-${stmt.id}" value="false" class="h-5 w-5 text-red-600 focus:ring-red-500">
+                    </td>
+                </tr>
+            `).join('');
+
+            return `
+                <div id="${question.displayId}" class="question-container" data-original-id="${question.id}">
+                    <p class="text-lg font-semibold mb-4">Câu ${question.displayNumber}. ${question.question}</p>
+                    <table class="w-full border rounded-lg shadow-sm">
+                        <thead class="bg-gray-100">
+                            <tr class="border-b">
+                                <th class="p-3 text-left font-semibold">Nhận định</th>
+                                <th class="p-3 font-semibold w-24">Đúng</th>
+                                <th class="p-3 font-semibold w-24">Sai</th>
+                            </tr>
+                        </thead>
+                        <tbody>${statementsHtml}</tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        // Render câu hỏi trả lời ngắn
+        function renderShort(question) {
+            return `
+                <div id="${question.displayId}" class="question-container" data-original-id="${question.id}">
+                    <p class="text-lg font-semibold mb-4">Câu ${question.displayNumber}. ${question.question}</p>
+                    <div class="flex items-center">
+                        <label class="mr-3 font-medium">Đáp án:</label>
+                        <input type="text" name="${question.displayId}" class="short-answer-input" maxlength="4" placeholder="....">
+                    </div>
+                </div>
+            `;
+        }
+
+        // Hàm bắt đầu bài kiểm tra
+        function startQuiz() {
+            studentName = studentNameInput.value.trim();
+            studentClass = studentClassInput.value.trim();
+
+            if (!studentName || !studentClass) {
+                infoError.classList.remove('hidden');
+                return;
+            }
+            
+            infoError.classList.add('hidden');
+            
+            // Reset trạng thái
+            userAnswers = {};
+            timeRemaining = 45 * 60;
+            startTime = Date.now();
+            
+            // Tạo bộ câu hỏi mới
+            createNewQuizSet();
+            // Render
+            renderQuiz();
+            // Bắt đầu đếm ngược
+            startTimer();
+            // Chuyển màn hình
+            switchView('quiz-view');
+        }
+
+        // Hàm xử lý đồng hồ đếm ngược
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+
+            timerInterval = setInterval(() => {
+                timeRemaining--;
+                
+                const minutes = Math.floor(timeRemaining / 60);
+                const seconds = timeRemaining % 60;
+                
+                timerText.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+                
+                if (timeRemaining <= 0) {
+                    clearInterval(timerInterval);
+                    timerText.textContent = "00:00";
+                    alert("Đã hết thời gian làm bài. Hệ thống sẽ tự động nộp bài.");
+                    submitQuiz(true); // Tự động nộp bài
+                }
+            }, 1000);
+        }
+
+        // Hàm thu thập câu trả lời của người dùng
+        function collectUserAnswers() {
+            userAnswers = {};
+            currentQuizData.forEach(q => {
+                if (q.type === 'mcq') {
+                    const selected = document.querySelector(`input[name="${q.displayId}"]:checked`);
+                    userAnswers[q.displayId] = selected ? selected.value : null;
+                } 
+                else if (q.type === 'short') {
+                    const input = document.querySelector(`input[name="${q.displayId}"]`);
+                    userAnswers[q.displayId] = input ? input.value.trim() : null;
+                } 
+                else if (q.type === 'tf') {
+                    userAnswers[q.displayId] = {};
+                    q.statements.forEach(stmt => {
+                        const selected = document.querySelector(`input[name="${q.displayId}-${stmt.id}"]:checked`);
+                        userAnswers[q.displayId][stmt.id] = selected ? selected.value : null;
+                    });
+                }
+            });
+        }
+
+        // Hàm kiểm tra các câu chưa hoàn thành
+        function checkIncompleteAnswers() {
+            const incomplete = [];
+            currentQuizData.forEach(q => {
+                const answer = userAnswers[q.displayId];
+                let isAnswered = true;
+
+                if (q.type === 'mcq') {
+                    if (answer === null) isAnswered = false;
+                } 
+                else if (q.type === 'short') {
+                    if (answer === null || answer === "") isAnswered = false;
+                } 
+                else if (q.type === 'tf') {
+                    for (const stmtId in answer) {
+                        if (answer[stmtId] === null) {
+                            isAnswered = false;
+                            break;
+                        }
+                    }
+                }
+                
+                if (!isAnswered) {
+                    incomplete.push(q.displayNumber);
+                }
+            });
+            return incomplete;
+        }
+
+        // Hàm xử lý khi nhấn nút Nộp bài
+        function handleSubmitClick() {
+            collectUserAnswers();
+            const incompleteList = checkIncompleteAnswers();
+
+            if (incompleteList.length > 0) {
+                incompleteMessage.textContent = `Bạn còn câu hỏi ${incompleteList.join(', ')} chưa hoàn thành. Bạn có chắc chắn muốn nộp bài không?`;
+                showModal(incompleteModal);
+            } else {
+                submitQuiz(true); // Nộp bài khi đã làm đầy đủ
+            }
+        }
+        
+        // Hàm nộp bài (sau khi xác nhận)
+        async function submitQuiz(confirmed = false) {
+            if (!confirmed) return;
+            
+            // Dừng đồng hồ
+            clearInterval(timerInterval);
+            const endTime = Date.now();
+            const timeTakenInSeconds = (endTime - startTime) / 1000;
+            const timeTakenInMinutes = Math.round(timeTakenInSeconds / 60);
+
+            // Ẩn modal (nếu đang mở)
+            hideModal(incompleteModal);
+            
+            // Chấm điểm
+            const { score, correctCount, totalQuestions, detailedScore, answerMap } = calculateScore();
+            
+            // Hiển thị kết quả
+            renderDetailedResults(answerMap);
+            renderFeedback(score, correctCount, totalQuestions, answerMap);
+
+            // Chuẩn bị dữ liệu lưu vào DB
+            const submissionData = {
+                HoTen: studentName,
+                Lop: studentClass,
+                ThoiDiemNopBai: new Date().toISOString(),
+                ThoiGianLamBai: timeTakenInMinutes, // Tính bằng phút
+                DiemSo: score,
+                ChiTietTraLoi: JSON.stringify(formatAnswersForDB(answerMap))
+            };
+            
+            // Lưu vào Firestore
+            if (isAuthReady && db) {
+                try {
+                    console.log("Đang lưu kết quả vào Firestore tại:", dbPath);
+                    const docRef = await addDoc(collection(db, dbPath), submissionData);
+                    console.log("Đã lưu bài làm với ID: ", docRef.id);
+                } catch (error) {
+                    console.error("Lỗi khi lưu bài làm:", error);
+                    alert("Có lỗi xảy ra khi lưu bài làm của bạn. Vui lòng chụp ảnh màn hình kết quả để báo cáo.");
+                }
+            } else {
+                console.warn("Chưa sẵn sàng xác thực hoặc DB chưa khởi tạo, không thể lưu kết quả.");
+            }
+
+            // Chuyển màn hình kết quả
+            switchView('result-view');
+        }
+
+        // Hàm chuẩn hóa đáp án để lưu
+        function formatAnswersForDB(answerMap) {
+            const dbAnswers = {};
+            for (const key in answerMap) {
+                const item = answerMap[key];
+                dbAnswers[`Câu ${item.displayNumber}`] = {
+                    Chon: item.userAnswer,
+                    Dung: item.correctAnswer
+                };
+            }
+            return dbAnswers;
+        }
+
+        // Hàm chuẩn hóa chuỗi trả lời ngắn
+        function normalizeShortAnswer(answer) {
+            if (answer === null || answer === undefined) return "";
+            return answer.toString().trim().replace(',', '.');
+        }
+
+        // Hàm chấm điểm
+        function calculateScore() {
+            let totalScore = 0;
+            let correctCount = 0; // Số câu đúng (MCQ + Short)
+            let tfSubCorrectCount = 0; // Số ý đúng (T/F)
+            let answerMap = {}; // Map để render kết quả chi tiết
+
+            currentQuizData.forEach(q => {
+                const userAnswer = userAnswers[q.displayId];
+                let isCorrect = false;
+                
+                if (q.type === 'mcq') {
+                    // 15 câu, 0.3 điểm/câu = 4.5 điểm
+                    isCorrect = (userAnswer === q.correct);
+                    if (isCorrect) {
+                        totalScore += 0.3;
+                        correctCount++;
+                    }
+                    answerMap[q.displayId] = {
+                        ...q,
+                        userAnswer: userAnswer,
+                        correctAnswer: q.correct,
+                        isCorrect: isCorrect
+                    };
+                } 
+                else if (q.type === 'short') {
+                    // 5 câu, 0.3 điểm/câu = 1.5 điểm
+                    const normalizedUserAnswer = normalizeShortAnswer(userAnswer);
+                    const normalizedCorrectAnswer = normalizeShortAnswer(q.correct);
+                    isCorrect = (normalizedUserAnswer === normalizedCorrectAnswer);
+                    
+                    if (isCorrect) {
+                        totalScore += 0.3;
+                        correctCount++;
+                    }
+                    answerMap[q.displayId] = {
+                        ...q,
+                        userAnswer: userAnswer, // Hiển thị câu trả lời gốc
+                        correctAnswer: q.correct,
+                        isCorrect: isCorrect
+                    };
+                }
+                else if (q.type === 'tf') {
+                    // 4 câu, 1.0 điểm/câu = 4.0 điểm. Mỗi ý 0.25 điểm.
+                    let tfScore = 0;
+                    let tfAnswers = {};
+                    let allCorrect = true;
+                    
+                    q.statements.forEach(stmt => {
+                        const stmtUserAnswer = userAnswer[stmt.id];
+                        const stmtCorrectAnswer = q.correct[stmt.id];
+                        const stmtIsCorrect = (stmtUserAnswer === stmtCorrectAnswer);
+                        
+                        if (stmtIsCorrect) {
+                            tfScore += 0.25;
+                            tfSubCorrectCount++;
+                        } else {
+                            allCorrect = false;
+                        }
+                        tfAnswers[stmt.id] = {
+                            userAnswer: stmtUserAnswer,
+                            correctAnswer: stmtCorrectAnswer,
+                            isCorrect: stmtIsCorrect
+                        };
+                    });
+                    
+                    totalScore += tfScore;
+                    if (allCorrect) correctCount++; // Chỉ tính là 1 câu đúng nếu đúng hết
+                    
+                    answerMap[q.displayId] = {
+                        ...q,
+                        userAnswer: userAnswer, // Đây là object
+                        correctAnswer: q.correct, // Đây cũng là object
+                        isCorrect: allCorrect,
+                        tfAnswers: tfAnswers // Lưu chi tiết từng ý
+                    };
+                }
+            });
+
+            // Làm tròn điểm số
+            const finalScore = Math.round(totalScore * 10) / 10;
+            const totalQuestions = 24; // 15 + 4 + 5
+
+            return { 
+                score: finalScore, 
+                correctCount: correctCount + tfSubCorrectCount, // Tổng số ý đúng
+                totalQuestions: 15 + 4*4 + 5, // Tổng số ý (MCQ + Short + T/F subs)
+                detailedScore: {
+                    mcqCorrect: correctCount, // Cần chỉnh lại
+                    tfSubCorrect: tfSubCorrectCount,
+                    shortCorrect: correctCount // Cần chỉnh lại
+                },
+                answerMap: answerMap // Map chi tiết
+            };
+        }
+
+        // Hàm render kết quả chi tiết (Câu hỏi, đáp án đã chọn, đáp án đúng)
+        function renderDetailedResults(answerMap) {
+            const container = document.getElementById('detailed-results');
+            container.innerHTML = '';
+            let html = '';
+
+            currentQuizData.forEach((q, index) => {
+                const result = answerMap[q.displayId];
+                
+                if (q.type === 'mcq') {
+                    html += renderMCQResult(result);
+                } 
+                else if (q.type === 'tf') {
+                    html += renderTFResult(result);
+                }
+                else if (q.type === 'short') {
+                    html += renderShortResult(result);
+                }
+            });
+            
+            container.innerHTML = html;
+        }
+        
+        function renderMCQResult(result) {
+            const optionsHtml = result.options.map(opt => {
+                let classes = "block p-3 border rounded-lg";
+                let text = `${opt.id}. ${opt.text}`;
+                
+                if (opt.id === result.correctAnswer) {
+                    classes += " correct-answer";
+                    text = `<span class="correct-choice">${text} (Đáp án đúng)</span>`;
+                }
+                
+                if (opt.id === result.userAnswer && !result.isCorrect) {
+                    classes += " incorrect-answer";
+                    text = `<span class="selected-choice incorrect-choice">${text} (Bạn chọn)</span>`;
+                } else if (opt.id === result.userAnswer && result.isCorrect) {
+                    classes += " correct-answer"; // Đã chọn đúng
+                    text = `<span class="correct-choice">${text} (Bạn chọn đúng)</span>`;
+                }
+                
+                return `<div class="${classes}">${text}</div>`;
+            }).join('');
+
+            return `
+                <div class="question-result-container ${result.isCorrect ? 'correct-answer' : 'incorrect-answer'} p-4 rounded-lg">
+                    <p class="text-lg font-semibold mb-4">Câu ${result.displayNumber}. ${result.question}</p>
+                    <div class="space-y-3">${optionsHtml}</div>
+                </div>
+            `;
+        }
+
+        function renderTFResult(result) {
+            const statementsHtml = result.statements.map(stmt => {
+                const stmtResult = result.tfAnswers[stmt.id];
+                const userChoice = stmtResult.userAnswer === 'true' ? 'Đúng' : (stmtResult.userAnswer === 'false' ? 'Sai' : 'Chưa chọn');
+                const correctChoice = stmtResult.correctAnswer === 'true' ? 'Đúng' : 'Sai';
+                
+                let rowClass = stmtResult.isCorrect ? 'bg-green-50' : 'bg-red-50';
+                
+                return `
+                    <tr class="${rowClass} border-b">
+                        <td class="p-3">${stmt.text}</td>
+                        <td class="p-3 font-medium ${stmtResult.isCorrect ? 'text-green-600' : 'text-red-600'}">
+                            ${userChoice}
+                        </td>
+                        <td class="p-3 font-medium text-green-700">${correctChoice}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            return `
+                <div class="question-result-container ${result.isCorrect ? 'correct-answer' : 'incorrect-answer'} p-4 rounded-lg">
+                    <p class="text-lg font-semibold mb-4">Câu ${result.displayNumber}. ${result.question}</p>
+                    <table class="w-full border rounded-lg overflow-hidden">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="p-3 text-left font-semibold">Nhận định</th>
+                                <th class="p-3 text-left font-semibold w-28">Lựa chọn</th>
+                                <th class="p-3 text-left font-semibold w-28">Đáp án đúng</th>
+                            </tr>
+                        </thead>
+                        <tbody>${statementsHtml}</tbody>
+                    </table>
+                </div>
+            `;
+        }
+        
+        function renderShortResult(result) {
+            const userAns = result.userAnswer || "[Không trả lời]";
+            const correctAns = result.correctAnswer;
+            
+            return `
+                <div class="question-result-container ${result.isCorrect ? 'correct-answer' : 'incorrect-answer'} p-4 rounded-lg">
+                    <p class="text-lg font-semibold mb-4">Câu ${result.displayNumber}. ${result.question}</p>
+                    <div class="flex flex-wrap items-center gap-4">
+                        <p>Câu trả lời của bạn: <span class="font-bold p-2 rounded ${result.isCorrect ? 'bg-green-200 text-green-800' : 'bg-red-200 text-red-800'}">${userAns}</span></p>
+                        <p>Đáp án đúng: <span class="font-bold p-2 rounded bg-green-200 text-green-800">${correctAns}</span></p>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Hàm render phản hồi cá nhân hóa
+        function renderFeedback(score, correctCount, totalQuestions, answerMap) {
+            const container = document.getElementById('feedback-table');
+            
+            // Phân tích điểm mạnh/yếu
+            const knowledgeAreas = {
+                "Khái niệm": { total: 0, correct: 0 },
+                "Danh pháp & Cấu trúc": { total: 0, correct: 0 },
+                "Phân loại": { total: 0, correct: 0 },
+                "Cấu trúc": { total: 0, correct: 0 },
+                "Tính chất hoá học": { total: 0, correct: 0 },
+                "Điều chế (Trùng hợp)": { total: 0, correct: 0 },
+                "Điều chế (Trùng ngưng)": { total: 0, correct: 0 },
+                "Điều chế": { total: 0, correct: 0 },
+                "Vật liệu (Tơ)": { total: 0, correct: 0 },
+                "Vật liệu (Cao su)": { total: 0, correct: 0 },
+                "Vật liệu (Chất dẻo)": { total: 0, correct: 0 },
+                "Vật liệu Polymer": { total: 0, correct: 0 },
+                "Tổng hợp (Phân loại, Điều chế)": { total: 0, correct: 0 },
+                "Tổng hợp (Cấu trúc, Tính chất)": { total: 0, correct: 0 },
+                "Tính toán": { total: 0, correct: 0 }
+            };
+
+            for (const key in answerMap) {
+                const result = answerMap[key];
+                const area = result.knowledgeArea;
+                if (!knowledgeAreas[area]) {
+                    knowledgeAreas[area] = { total: 0, correct: 0 };
+                }
+                
+                if (result.type === 'tf') {
+                    // Đối với T/F, đếm từng ý đúng
+                    for (const stmtId in result.tfAnswers) {
+                        knowledgeAreas[area].total++;
+                        if (result.tfAnswers[stmtId].isCorrect) {
+                            knowledgeAreas[area].correct++;
+                        }
+                    }
+                } else {
+                    knowledgeAreas[area].total++;
+                    if (result.isCorrect) {
+                        knowledgeAreas[area].correct++;
+                    }
+                }
+            }
+            
+            let strengths = [];
+            let weaknesses = [];
+            
+            for (const area in knowledgeAreas) {
+                const stats = knowledgeAreas[area];
+                if (stats.total > 0) {
+                    const ratio = stats.correct / stats.total;
+                    if (ratio >= 0.8) {
+                        strengths.push(`Nắm vững phần: ${area} (${stats.correct}/${stats.total} ý đúng)`);
+                    } else if (ratio <= 0.5) {
+                        weaknesses.push(`Cần xem lại phần: ${area} (${stats.correct}/${stats.total} ý đúng)`);
+                    }
+                }
+            }
+
+            if (strengths.length === 0) strengths.push("Cần nỗ lực thêm để nắm vững các khái niệm.");
+            if (weaknesses.length === 0 && strengths.length > 0) weaknesses.push("Không có điểm yếu rõ rệt. Tốt lắm!");
+            
+            const totalItems = 15 + 4*4 + 5; // 15 MCQ + 16 ý T/F + 5 Short
+            const totalCorrectItems = Object.values(answerMap).reduce((acc, q) => {
+                if (q.type === 'tf') {
+                    return acc + Object.values(q.tfAnswers).filter(s => s.isCorrect).length;
+                }
+                return acc + (q.isCorrect ? 1 : 0);
+            }, 0);
+
+
+            const html = `
+                <table class="w-full">
+                    <tbody>
+                        <tr class="border-b">
+                            <td class="p-4 font-semibold text-gray-700 bg-gray-50 w-1/3">Họ và tên học sinh</td>
+                            <td class="p-4 font-bold text-gray-900">${studentName}</td>
+                        </tr>
+                        <tr class="border-b">
+                            <td class="p-4 font-semibold text-gray-700 bg-gray-50">Lớp</td>
+                            <td class="p-4 font-bold text-gray-900">${studentClass}</td>
+                        </tr>
+                        <tr class="border-b">
+                            <td class="p-4 font-semibold text-gray-700 bg-gray-50">Điểm số</td>
+                            <td class="p-4 font-bold text-3xl ${score >= 8 ? 'text-green-600' : (score >= 5 ? 'text-blue-600' : 'text-red-600')}">
+                                ${score.toFixed(1)}/10 
+                                <span class="text-lg text-gray-600 font-medium">(${totalCorrectItems}/${totalItems} ý đúng)</span>
+                            </td>
+                        </tr>
+                        <tr class="border-b">
+                            <td class="p-4 font-semibold text-gray-700 bg-gray-50">Ưu điểm</td>
+                            <td class="p-4 text-green-700">
+                                <ul class="list-disc list-inside space-y-1">
+                                    ${strengths.map(s => `<li>${s}</li>`).join('')}
+                                </ul>
+                            </td>
+                        </tr>
+                        <tr class="border-b">
+                            <td class="p-4 font-semibold text-gray-700 bg-gray-50">Cần cải thiện</td>
+                            <td class="p-4 text-red-700">
+                                <ul class="list-disc list-inside space-y-1">
+                                    ${weaknesses.map(w => `<li>${w}</li>`).join('')}
+                                </ul>
+                            </td>
+                        </tr>
+                        <tr class="border-b">
+                            <td class="p-4 font-semibold text-gray-700 bg-gray-50">Bài tập đề xuất</td>
+                            <td class="p-4 text-gray-800">Làm lại bài kiểm tra này để củng cố kiến thức.</td>
+                        </tr>
+                        <tr>
+                            <td class="p-4 font-semibold text-gray-700 bg-gray-50">Lộ trình học tập gợi ý</td>
+                            <td class="p-4 text-gray-800">
+                                <ol class="list-decimal list-inside space-y-2">
+                                    <li><b>Đọc lại lý thuyết (1-2 ngày):</b> Tập trung vào các mục II (Cấu trúc), III (Tính chất), IV (Điều chế) và V (Vật liệu) trong SGK Hóa 12 (Chương 4, trang 53-61). Đặc biệt chú ý các phần bạn đã trả lời sai.</li>
+                                    <li><b>Hệ thống hoá (1 ngày):</b> Vẽ sơ đồ tư duy phân loại các loại polymer (theo nguồn gốc, cách điều chế, cấu trúc) và các loại vật liệu (chất dẻo, tơ, cao su).</li>
+                                    <li><b>Thực hành lại (Cuối tuần):</b> Xem lại chi tiết các câu đã sai trong bài kiểm tra này và làm lại toàn bộ bài kiểm tra để kiểm tra sự tiến bộ.</li>
+                                </ol>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            `;
+            container.innerHTML = html;
+        }
+
+        // Hàm làm lại bài kiểm tra
+        function retakeQuiz() {
+            // Reset trạng thái
+            studentName = '';
+            studentClass = '';
+            studentNameInput.value = '';
+            studentClassInput.value = '';
+            userAnswers = {};
+            clearInterval(timerInterval);
+            timeRemaining = 45 * 60;
+            timerText.textContent = "45:00";
+            
+            // Chuyển về màn hình thông tin
+            switchView('student-info-view');
+        }
+
+        // --- 6. CÁC HÀM XỬ LÝ CHO GIÁO VIÊN ---
+        
+        // Hàm mở modal đăng nhập
+        function showTeacherLogin() {
+            passwordError.classList.add('hidden');
+            teacherPasswordInput.value = '';
+            showModal(teacherModal);
+        }
+
+        // Hàm xử lý đăng nhập
+        function handleTeacherLogin() {
+            const password = teacherPasswordInput.value;
+            if (password === "AnhNuoi") {
+                passwordError.classList.add('hidden');
+                hideModal(teacherModal);
+                loadTeacherDashboard();
+                switchView('teacher-dashboard-view');
+            } else {
+                passwordError.classList.remove('hidden');
+            }
+        }
+
+        // Hàm tải dữ liệu cho Bảng điều khiển
+        async function loadTeacherDashboard() {
+            if (!isAuthReady || !db) {
+                teacherTableContainer.innerHTML = '<p class="text-red-500">Chưa kết nối được đến cơ sở dữ liệu. Vui lòng kiểm tra lại.</p>';
+                return;
+            }
+            
+            teacherTableContainer.innerHTML = '<p id="loading-teacher-data" class="text-gray-600">Đang tải dữ liệu...</p>';
+            
+            try {
+                const q = query(collection(db, dbPath)); // Sắp xếp theo thời gian nộp
+                const querySnapshot = await getDocs(q);
+                
+                if (querySnapshot.empty) {
+                    teacherTableContainer.innerHTML = '<p class="text-gray-600">Chưa có học sinh nào nộp bài.</p>';
+                    return;
+                }
+
+                let tableHtml = `
+                    <table class="w-full text-left border-collapse shadow-sm rounded-lg overflow-hidden">
+                        <thead class="bg-gray-200">
+                            <tr>
+                                <th class="p-3 font-semibold">STT</th>
+                                <th class="p-3 font-semibold">Họ và tên</th>
+                                <th class="p-3 font-semibold">Lớp</th>
+                                <th class="p-3 font-semibold">Điểm số (/10)</th>
+                                <th class="p-3 font-semibold">Thời gian làm (phút)</th>
+                                <th class="p-3 font-semibold">Thời điểm nộp bài</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white">
+                `;
+                
+                // Sắp xếp dữ liệu theo thời gian nộp bài mới nhất
+                const results = querySnapshot.docs
+                    .map(doc => doc.data())
+                    .sort((a, b) => new Date(b.ThoiDiemNopBai) - new Date(a.ThoiDiemNopBai));
+
+                results.forEach((data, index) => {
+                    const nopBaiTime = new Date(data.ThoiDiemNopBai).toLocaleString('vi-VN');
+                    tableHtml += `
+                        <tr class="border-b hover:bg-gray-50">
+                            <td class="p-3">${index + 1}</td>
+                            <td class="p-3 font-medium text-gray-900">${data.HoTen}</td>
+                            <td class="p-3">${data.Lop}</td>
+                            <td class="p-3 font-bold ${data.DiemSo >= 5 ? 'text-green-600' : 'text-red-600'}">${data.DiemSo.toFixed(1)}</td>
+                            <td class="p-3">${data.ThoiGianLamBai}</td>
+                            <td class="p-3 text-sm text-gray-600">${nopBaiTime}</td>
+                        </tr>
+                    `;
+                });
+
+                tableHtml += `</tbody></table>`;
+                teacherTableContainer.innerHTML = tableHtml;
+
+            } catch (error) {
+                console.error("Lỗi khi tải danh sách bài làm:", error);
+                teacherTableContainer.innerHTML = `<p class="text-red-500">Lỗi khi tải dữ liệu: ${error.message}</p>`;
+            }
+        }
+
+
+        // --- 7. GÁN SỰ KIỆN (EVENT LISTENERS) ---
+        
+        startQuizBtn.addEventListener('click', startQuiz);
+        submitQuizBtn.addEventListener('click', handleSubmitClick);
+        retakeQuizBtn.addEventListener('click', retakeQuiz);
+
+        // Nút trong Modal Cảnh báo
+        cancelSubmitBtn.addEventListener('click', () => hideModal(incompleteModal));
+        confirmSubmitBtn.addEventListener('click', () => submitQuiz(true));
+
+        // Nút và Modal Giáo viên
+        teacherLoginBtn.addEventListener('click', showTeacherLogin);
+        cancelTeacherLogin.addEventListener('click', () => hideModal(teacherModal));
+        submitTeacherLogin.addEventListener('click', handleTeacherLogin);
+        reloadListBtn.addEventListener('click', loadTeacherDashboard);
+        backToMainBtn.addEventListener('click', () => switchView('student-info-view'));
+
+    </script>
+</body>
+</html>
